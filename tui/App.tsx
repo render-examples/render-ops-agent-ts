@@ -5,6 +5,14 @@ import { formatRunEvent, parseRunEvents } from "./events.js";
 
 type Status = "idle" | "running" | "done" | "error";
 
+const TITLE = String.raw`
+ ____  _____ _   _ ____  _____ ____     ___  ____  ____     _    ____ _____ _   _ _____
+|  _ \| ____| \ | |  _ \| ____|  _ \   / _ \|  _ \/ ___|   / \  / ___| ____| \ | |_   _|
+| |_) |  _| |  \| | | | |  _| | |_) | | | | | |_) \___ \  / _ \| |  _|  _| |  \| | | |
+|  _ <| |___| |\  | |_| | |___|  _ <  | |_| |  __/ ___) |/ ___ \ |_| | |___| |\  | | |
+|_| \_\_____|_| \_|____/|_____|_| \_\  \___/|_|   |____//_/   \_\____|_____|_| \_| |_|
+`.trim();
+
 interface AppProps {
   agentUrl: string;
 }
@@ -52,7 +60,7 @@ export function App({ agentUrl }: AppProps) {
   return (
     <Box flexDirection="column" gap={1}>
       <Box borderStyle="round" paddingX={1} flexDirection="column">
-        <Text bold>Render ops agent</Text>
+        <Text color="cyan">{TITLE}</Text>
         <Text color="gray">Endpoint: {agentUrl}</Text>
         <Text color={status === "error" ? "red" : "cyan"}>Status: {status}</Text>
       </Box>
