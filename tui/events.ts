@@ -1,6 +1,7 @@
 export interface RunEvent {
   type: string;
   summary?: string;
+  delta?: string;
   name?: string;
   error?: string;
   [key: string]: unknown;

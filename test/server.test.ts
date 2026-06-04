@@ -38,6 +38,7 @@ describe("ops-agent server", () => {
       .map((line) => JSON.parse(line));
     expect(lines).toEqual([
       { type: "start" },
+      { type: "text_delta", delta: "Found ops-target." },
       { type: "done", summary: "Found ops-target." },
     ]);
   });
@@ -88,6 +89,7 @@ describe("ops-agent server", () => {
       { type: "start" },
       { type: "model_start", turn: 1 },
       { type: "tool_call", name: "list_services", input: {} },
+      { type: "text_delta", delta: "Found ops-target." },
       { type: "done", summary: "Found ops-target." },
     ]);
   });

@@ -3,7 +3,7 @@ import type { AgentEvent, RunLoopResult } from "../agent/loop.js";
 
 const DEFAULT_PROMPT =
   "Inspect my Render services and summarize anything worth attention.";
-const DEFAULT_RUN_TIMEOUT_MS = 60_000;
+const DEFAULT_RUN_TIMEOUT_MS = 300_000;
 
 export interface CreateAgentAppOptions {
   runAgent(
@@ -15,6 +15,18 @@ export interface CreateAgentAppOptions {
 
 function ndjson(event: unknown): string {
   return `${JSON.stringify(event)}\n`;
+}
+
+async function streamSummary(
+  summary: string,
+  send: (event: unknown) => void,
+): Promise<void> {
+  const chunks = summary.match(/.{1,240}(?:\s+|$)/gs) ?? [summary];
+
+  for (const chunk of chunks) {
+    send({ type: "text_delta", delta: chunk });
+    await Promise.resolve();
+  }
 }
 
 function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
@@ -62,6 +74,7 @@ export function createAgentApp(options: CreateAgentAppOptions): Hono {
             options.runAgent(prompt, send),
             options.runTimeoutMs ?? DEFAULT_RUN_TIMEOUT_MS,
           );
+          await streamSummary(result.summary, send);
           send({ type: "done", summary: result.summary });
         } catch (error) {
           const message =

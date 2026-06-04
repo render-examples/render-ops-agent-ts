@@ -34,7 +34,8 @@ async function runAgent(
   agentUrl: string,
   prompt: string,
   onProgress: (event: string) => void,
-): Promise<string> {
+  onTextDelta: (delta: string) => void,
+): Promise<void> {
   const response = await fetch(`${agentUrl}/run`, {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -54,8 +55,7 @@ async function runAgent(
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
   let buffer = "";
-  let reply = "";
-
+  let receivedText = false;
   while (true) {
     const { done, value } = await reader.read();
     if (done) break;
@@ -70,22 +70,30 @@ async function runAgent(
       if (!event || event.type === "start") continue;
 
       if (event.type === "done") {
-        reply = event.summary ?? "No summary returned.";
+        if (!receivedText && event.summary) {
+          onTextDelta(event.summary);
+          receivedText = true;
+        }
       } else if (event.type === "error") {
         throw new Error(event.error ?? "Agent run failed.");
+      } else if (event.type === "text_delta") {
+        const delta = event.delta ?? "";
+        if (delta) {
+          onTextDelta(delta);
+          receivedText = true;
+        }
       } else {
         onProgress(formatRunEvent(event));
       }
     }
   }
-
-  return reply || "(no response)";
 }
 
 export function App({ agentUrl }: AppProps) {
   const [prompt, setPrompt] = useState("");
   const [status, setStatus] = useState<Status>("idle");
   const [history, setHistory] = useState<Message[]>([]);
+  const [progress, setProgress] = useState<string[]>([]);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const messageWidth = Math.max(40, (process.stdout.columns ?? 100) - 8);
 
@@ -109,22 +117,37 @@ export function App({ agentUrl }: AppProps) {
 
     setPrompt("");
     setStatus("running");
+    setProgress([]);
     setHistory((prev) => [...prev, { role: "you", text: nextPrompt }]);
 
     try {
-      const reply = await runAgent(agentUrl, nextPrompt, (event) => {
-        setHistory((prev) => {
-          const last = prev.at(-1);
-          if (last?.role === "agent" && last.pending) {
-            return [
-              ...prev.slice(0, -1),
-              { ...last, text: `${last.text}\n${event}` },
-            ];
-          }
-          return [...prev, { role: "agent", text: event, pending: true }];
-        });
+      await runAgent(
+        agentUrl,
+        nextPrompt,
+        (event) => {
+          setProgress((prev) => [...prev, event]);
+        },
+        (delta) => {
+          setHistory((prev) => {
+            const last = prev.at(-1);
+            if (last?.role === "agent" && last.pending) {
+              return [
+                ...prev.slice(0, -1),
+                { ...last, text: `${last.text}${delta}` },
+              ];
+            }
+            return [...prev, { role: "agent", text: delta, pending: true }];
+          });
+        },
+      );
+      setProgress([]);
+      setHistory((prev) => {
+        const last = prev.at(-1);
+        if (last?.role === "agent" && last.pending) {
+          return [...prev.slice(0, -1), { ...last, pending: false }];
+        }
+        return [...prev, { role: "agent", text: "(no response)" }];
       });
-      setHistory((prev) => [...prev, { role: "agent", text: reply }]);
       setStatus("done");
     } catch (error) {
       setHistory((prev) => [
@@ -137,6 +160,7 @@ export function App({ agentUrl }: AppProps) {
               : "Agent run failed unexpectedly.",
         },
       ]);
+      setProgress([]);
       setStatus("error");
     }
   }
@@ -147,7 +171,7 @@ export function App({ agentUrl }: AppProps) {
         <Box flexDirection="row" alignItems="flex-end" gap={2}>
           <Text color="magenta">{WORDMARK}</Text>
         </Box>
-        <Text color="gray">Endpoint: {agentUrl}</Text>
+        <Text color="cyan">Endpoint: {agentUrl}</Text>
         <Text color={status === "error" ? "red" : "cyan"}>
           Status: {status}
         </Text>
@@ -167,7 +191,7 @@ export function App({ agentUrl }: AppProps) {
                   </Text>
                 ) : (
                   <MarkdownText
-                    text={message.text}
+                    text={message.text.trimStart()}
                     width={messageWidth}
                     codeBox={false}
                     theme={themes.contrast}
@@ -175,6 +199,16 @@ export function App({ agentUrl }: AppProps) {
                 )}
               </Box>
             </Box>
+          ))}
+        </Box>
+      ) : null}
+
+      {status === "running" && progress.length > 0 ? (
+        <Box flexDirection="column">
+          {progress.slice(-5).map((event, index) => (
+            <Text key={`${event}-${index}`} color="white" dimColor>
+              {event}
+            </Text>
           ))}
         </Box>
       ) : null}
