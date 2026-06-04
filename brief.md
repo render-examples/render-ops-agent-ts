@@ -162,7 +162,7 @@ server/
 target/
   index.ts             # seeded target service
 tui/
-  index.ts             # local terminal interface
+  index.tsx            # local Ink terminal interface
 migrations/
   001_memory.sql       # runs and findings tables
 render.yaml            # ops-agent + ops-target + Postgres
@@ -473,12 +473,12 @@ npm run tui
 
 Behavior:
 
-- It sends `POST /run` to the local or deployed Hono server.
-- It streams events to the terminal.
-- It shows tool calls as they happen, such as `[tool] list_services()` and `[tool] fetch_logs(srv-abc123)`.
+- It shows the configured agent endpoint.
+- It accepts a prompt in a terminal input field.
+- It shows run status and returned events.
 - It shows the model output when the loop ends.
 
-Use plain Node readline unless there is a strong reason to add Ink.
+Use Ink for the TUI. Attendees do not need to modify this code during the room session.
 
 ## `WORKSHOP.md`
 

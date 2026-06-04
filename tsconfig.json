@@ -4,6 +4,7 @@
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
     "lib": ["ES2022", "DOM"],
+    "jsx": "react-jsx",
     "types": ["node", "vitest/globals"],
     "strict": true,
     "esModuleInterop": true,
@@ -19,6 +20,7 @@
     "server/**/*.ts",
     "target/**/*.ts",
     "test/**/*.ts",
+    "tui/**/*.tsx",
     "tui/**/*.ts",
     "vitest.config.ts"
   ],

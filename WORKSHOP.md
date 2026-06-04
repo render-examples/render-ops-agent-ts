@@ -125,7 +125,7 @@ Set the deployed agent URL:
 export AGENT_URL=https://YOUR-OPS-AGENT.onrender.com
 ```
 
-Run the terminal client:
+Run the Ink terminal client:
 
 ```sh
 npm run tui

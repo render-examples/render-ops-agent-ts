@@ -58,7 +58,7 @@ Start the agent service in another terminal:
 npm start
 ```
 
-Run the local TUI:
+Run the local Ink TUI:
 
 ```sh
 npm run tui
