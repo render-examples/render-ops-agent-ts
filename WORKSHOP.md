@@ -119,10 +119,10 @@ Checkpoint: a second run should recognize recent findings instead of treating ev
 
 ## 6. Use the TUI
 
-Set the deployed agent URL:
+Set `AGENT_URL` in `.env` to your deployed `ops-agent` URL:
 
-```sh
-export AGENT_URL=https://YOUR-OPS-AGENT.onrender.com
+```env
+AGENT_URL=https://YOUR-OPS-AGENT.onrender.com
 ```
 
 Run the Ink terminal client:

@@ -58,10 +58,22 @@ Start the agent service in another terminal:
 npm start
 ```
 
-Run the local Ink TUI:
+Run the Ink TUI. It reads `AGENT_URL` from `.env`:
 
 ```sh
 npm run tui
+```
+
+For local development, use:
+
+```sh
+AGENT_URL=http://localhost:3000
+```
+
+After deploying to Render, set `AGENT_URL` in `.env` to your deployed `ops-agent` URL:
+
+```sh
+AGENT_URL=https://YOUR-OPS-AGENT.onrender.com
 ```
 
 ## Deploy to Render

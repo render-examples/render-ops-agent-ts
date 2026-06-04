@@ -13,7 +13,7 @@
     "target:start": "node dist/target/index.js",
     "target:dev": "tsx watch target/index.ts",
     "test": "vitest run",
-    "tui": "tsx tui/index.tsx"
+    "tui": "tsx --env-file-if-exists=.env tui/index.tsx"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.100.1",
