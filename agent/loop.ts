@@ -4,6 +4,7 @@ import type {
   ToolResultBlockParam,
   ToolUseBlockParam,
 } from "@anthropic-ai/sdk/resources/messages/messages";
+import type { StoredFinding } from "./memory.js";
 
 export interface AgentTool {
   definition: Tool;
@@ -38,6 +39,7 @@ export interface RunLoopInput {
 
 export interface RunLoopResult {
   summary: string;
+  findings?: StoredFinding[];
 }
 
 function textFromContent(

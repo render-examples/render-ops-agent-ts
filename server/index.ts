@@ -1,7 +1,9 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { serve } from "@hono/node-server";
+import { Pool } from "pg";
 import { BASE_SYSTEM_PROMPT } from "../agent/prompt.js";
 import { createRenderApiClient } from "../agent/render-api.js";
+import { runAgentWithMemory } from "../agent/run-agent.js";
 import { buildRenderTools } from "../agent/tool-registry.js";
 import { runLoop } from "../agent/loop.js";
 import { createAgentApp } from "./app.js";
@@ -15,15 +17,23 @@ const anthropic = new Anthropic({
 
 const renderClient = createRenderApiClient();
 const tools = buildRenderTools(renderClient);
+const pool = new Pool({
+  connectionString: process.env.DATABASE_URL,
+});
 
 const app = createAgentApp({
   runAgent: (prompt) =>
-    runLoop({
-      client: anthropic as never,
-      model,
-      systemPrompt: BASE_SYSTEM_PROMPT,
+    runAgentWithMemory({
+      db: pool,
       prompt,
-      tools,
+      runLoop: (agentPrompt, memoryContext) =>
+        runLoop({
+          client: anthropic as never,
+          model,
+          systemPrompt: `${BASE_SYSTEM_PROMPT}\n\n${memoryContext}`,
+          prompt: agentPrompt,
+          tools,
+        }),
     }),
 });
 
