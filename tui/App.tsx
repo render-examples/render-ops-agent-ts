@@ -1,23 +1,40 @@
-import { Box, Text, useApp } from "ink";
+import { MarkdownText } from "@assistant-ui/react-ink-markdown";
+import { Box, Text } from "ink";
+import Spinner from "ink-spinner";
 import TextInput from "ink-text-input";
-import { useState } from "react";
+import { themes } from "markdansi";
+import { useEffect, useState } from "react";
 import { formatRunEvent, parseRunEvents } from "./events.js";
 
 type Status = "idle" | "running" | "done" | "error";
 
-const TITLE = String.raw`
- ____  _____ _   _ ____  _____ ____     ___  ____  ____     _    ____ _____ _   _ _____
-|  _ \| ____| \ | |  _ \| ____|  _ \   / _ \|  _ \/ ___|   / \  / ___| ____| \ | |_   _|
-| |_) |  _| |  \| | | | |  _| | |_) | | | | | |_) \___ \  / _ \| |  _|  _| |  \| | | |
-|  _ <| |___| |\  | |_| | |___|  _ <  | |_| |  __/ ___) |/ ___ \ |_| | |___| |\  | | |
-|_| \_\_____|_| \_|____/|_____|_| \_\  \___/|_|   |____//_/   \_\____|_____|_| \_| |_|
-`.trim();
+const WORDMARK = [
+  " _____                       ______                         __",
+  "/\\  __`\\                    /\\  _  \\                       /\\ \\__",
+  "\\ \\ \\/\\ \\  _____     ____   \\ \\ \\L\\ \\     __      __    ___\\ \\ ,_\\",
+  " \\ \\ \\ \\ \\/\\ '__`\\  /',__\\   \\ \\  __ \\  /'_ `\\  /'__`\\/' _ `\\ \\ \\/",
+  "  \\ \\ \\_\\ \\ \\ \\L\\ \\/\\__, `\\   \\ \\ \\/\\ \\/\\ \\L\\ \\/\\  __//\\ \\/\\ \\ \\ \\_",
+  "   \\ \\_____\\ \\ ,__/\\/\\____/    \\ \\_\\ \\_\\ \\____ \\ \\____\\ \\_\\ \\_\\ \\__\\",
+  "    \\/_____/\\ \\ \\/  \\/___/      \\/_/\\/_/\\/___L\\ \\/____/\\/_/\\/_/\\/__/",
+  "             \\ \\_\\                        /\\____/",
+  "              \\/_/                        \\_/__/",
+].join("\n");
 
 interface AppProps {
   agentUrl: string;
 }
 
-async function runAgent(agentUrl: string, prompt: string): Promise<string[]> {
+interface Message {
+  role: "you" | "agent";
+  text: string;
+  pending?: boolean;
+}
+
+async function runAgent(
+  agentUrl: string,
+  prompt: string,
+  onProgress: (event: string) => void,
+): Promise<string> {
   const response = await fetch(`${agentUrl}/run`, {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -25,33 +42,100 @@ async function runAgent(agentUrl: string, prompt: string): Promise<string[]> {
   });
 
   if (!response.ok) {
-    throw new Error(`Agent returned ${response.status}: ${await response.text()}`);
+    throw new Error(
+      `Agent returned ${response.status}: ${await response.text()}`,
+    );
   }
 
-  return parseRunEvents(await response.text()).map(formatRunEvent);
+  if (!response.body) {
+    throw new Error("Agent response did not include a readable body.");
+  }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let reply = "";
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split("\n");
+    buffer = lines.pop() ?? "";
+
+    for (const line of lines) {
+      if (!line.trim()) continue;
+      const event = parseRunEvents(`${line}\n`)[0];
+      if (!event || event.type === "start") continue;
+
+      if (event.type === "done") {
+        reply = event.summary ?? "No summary returned.";
+      } else if (event.type === "error") {
+        throw new Error(event.error ?? "Agent run failed.");
+      } else {
+        onProgress(formatRunEvent(event));
+      }
+    }
+  }
+
+  return reply || "(no response)";
 }
 
 export function App({ agentUrl }: AppProps) {
-  const { exit } = useApp();
   const [prompt, setPrompt] = useState("");
   const [status, setStatus] = useState<Status>("idle");
-  const [events, setEvents] = useState<string[]>([]);
+  const [history, setHistory] = useState<Message[]>([]);
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const messageWidth = Math.max(40, (process.stdout.columns ?? 100) - 8);
+
+  useEffect(() => {
+    if (status !== "running") return;
+
+    const startedAt = Date.now();
+    setElapsedSeconds(0);
+
+    const interval = setInterval(() => {
+      setElapsedSeconds(Math.floor((Date.now() - startedAt) / 1000));
+    }, 1000);
+
+    return () => clearInterval(interval);
+  }, [status]);
 
   async function submit(value: string) {
     const nextPrompt =
       value.trim() ||
       "Inspect my Render services and summarize anything worth attention.";
 
+    setPrompt("");
     setStatus("running");
-    setEvents(["Run started"]);
+    setHistory((prev) => [...prev, { role: "you", text: nextPrompt }]);
 
     try {
-      const nextEvents = await runAgent(agentUrl, nextPrompt);
-      setEvents(nextEvents);
+      const reply = await runAgent(agentUrl, nextPrompt, (event) => {
+        setHistory((prev) => {
+          const last = prev.at(-1);
+          if (last?.role === "agent" && last.pending) {
+            return [
+              ...prev.slice(0, -1),
+              { ...last, text: `${last.text}\n${event}` },
+            ];
+          }
+          return [...prev, { role: "agent", text: event, pending: true }];
+        });
+      });
+      setHistory((prev) => [...prev, { role: "agent", text: reply }]);
       setStatus("done");
     } catch (error) {
-      setEvents([
-        error instanceof Error ? error.message : "Agent run failed unexpectedly.",
+      setHistory((prev) => [
+        ...prev,
+        {
+          role: "agent",
+          text:
+            error instanceof Error
+              ? error.message
+              : "Agent run failed unexpectedly.",
+        },
       ]);
       setStatus("error");
     }
@@ -60,28 +144,56 @@ export function App({ agentUrl }: AppProps) {
   return (
     <Box flexDirection="column" gap={1}>
       <Box borderStyle="round" paddingX={1} flexDirection="column">
-        <Text color="cyan">{TITLE}</Text>
+        <Box flexDirection="row" alignItems="flex-end" gap={2}>
+          <Text color="magenta">{WORDMARK}</Text>
+        </Box>
         <Text color="gray">Endpoint: {agentUrl}</Text>
-        <Text color={status === "error" ? "red" : "cyan"}>Status: {status}</Text>
+        <Text color={status === "error" ? "red" : "cyan"}>
+          Status: {status}
+        </Text>
       </Box>
 
-      {status === "idle" ? (
-        <Box>
-          <Text color="green">Prompt: </Text>
-          <TextInput value={prompt} onChange={setPrompt} onSubmit={submit} />
-        </Box>
-      ) : (
-        <Box borderStyle="single" paddingX={1} flexDirection="column">
-          {events.map((event, index) => (
-            <Text key={`${event}-${index}`}>{event}</Text>
+      {history.length > 0 ? (
+        <Box flexDirection="column" gap={1}>
+          {history.map((message, index) => (
+            <Box key={`${message.role}-${index}`} flexDirection="row" gap={1}>
+              <Text color={message.role === "you" ? "cyan" : "magenta"}>
+                {message.role === "you" ? "> " : "● "}
+              </Text>
+              <Box flexDirection="column" width={messageWidth}>
+                {message.role === "you" ? (
+                  <Text color="white" wrap="wrap">
+                    {message.text}
+                  </Text>
+                ) : (
+                  <MarkdownText
+                    text={message.text}
+                    width={messageWidth}
+                    codeBox={false}
+                    theme={themes.contrast}
+                  />
+                )}
+              </Box>
+            </Box>
           ))}
         </Box>
-      )}
-
-      {status === "running" ? <Text color="yellow">Waiting for /run...</Text> : null}
-      {status === "done" || status === "error" ? (
-        <Text color="gray">Press Ctrl+C to exit.</Text>
       ) : null}
+
+      {status === "running" ? (
+        <Text color="cyan">
+          <Spinner type="dots" /> Thinking... {elapsedSeconds}s
+        </Text>
+      ) : (
+        <Box gap={1}>
+          <Text color="cyan">{">"}</Text>
+          <TextInput
+            value={prompt}
+            onChange={setPrompt}
+            onSubmit={submit}
+            placeholder="Ask about your Render services..."
+          />
+        </Box>
+      )}
     </Box>
   );
 }

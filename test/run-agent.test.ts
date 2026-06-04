@@ -47,4 +47,22 @@ describe("runAgentWithMemory", () => {
       expect.any(Array),
     );
   });
+
+  it("runs without a database when db is null", async () => {
+    const runLoop = vi.fn(
+      async (): Promise<RunLoopResult> => ({ summary: "Healthy." }),
+    );
+
+    const result = await runAgentWithMemory({
+      db: null,
+      runLoop,
+      prompt: "Inspect my services.",
+    });
+
+    expect(result.summary).toBe("Healthy.");
+    expect(runLoop).toHaveBeenCalledWith(
+      expect.stringContaining("Inspect my services."),
+      expect.stringContaining("Recent findings: none"),
+    );
+  });
 });

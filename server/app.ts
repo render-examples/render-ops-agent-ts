@@ -1,15 +1,39 @@
 import { Hono } from "hono";
-import type { RunLoopResult } from "../agent/loop.js";
+import type { AgentEvent, RunLoopResult } from "../agent/loop.js";
 
 const DEFAULT_PROMPT =
   "Inspect my Render services and summarize anything worth attention.";
+const DEFAULT_RUN_TIMEOUT_MS = 60_000;
 
 export interface CreateAgentAppOptions {
-  runAgent(prompt: string): Promise<RunLoopResult>;
+  runAgent(
+    prompt: string,
+    onEvent?: (event: AgentEvent) => void,
+  ): Promise<RunLoopResult>;
+  runTimeoutMs?: number;
 }
 
 function ndjson(event: unknown): string {
   return `${JSON.stringify(event)}\n`;
+}
+
+function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => {
+      reject(new Error(`Agent run timed out after ${timeoutMs}ms`));
+    }, timeoutMs);
+
+    promise.then(
+      (value) => {
+        clearTimeout(timeout);
+        resolve(value);
+      },
+      (error: unknown) => {
+        clearTimeout(timeout);
+        reject(error);
+      },
+    );
+  });
 }
 
 export function createAgentApp(options: CreateAgentAppOptions): Hono {
@@ -22,19 +46,40 @@ export function createAgentApp(options: CreateAgentAppOptions): Hono {
       .json<{ prompt?: string }>()
       .catch(() => ({}))) as { prompt?: string };
     const prompt = body.prompt?.trim() || DEFAULT_PROMPT;
-    const result = await options.runAgent(prompt);
+    const stream = new ReadableStream({
+      async start(controller) {
+        const encoder = new TextEncoder();
+        let closed = false;
+        const send = (event: unknown) => {
+          if (closed) return;
+          controller.enqueue(encoder.encode(ndjson(event)));
+        };
 
-    return new Response(
-      [ndjson({ type: "start" }), ndjson({ type: "done", summary: result.summary })].join(
-        "",
-      ),
-      {
-        headers: {
-          "content-type": "application/x-ndjson; charset=utf-8",
-          "cache-control": "no-cache, no-transform",
-        },
+        send({ type: "start" });
+
+        try {
+          const result = await withTimeout(
+            options.runAgent(prompt, send),
+            options.runTimeoutMs ?? DEFAULT_RUN_TIMEOUT_MS,
+          );
+          send({ type: "done", summary: result.summary });
+        } catch (error) {
+          const message =
+            error instanceof Error ? error.message : "Agent run failed.";
+          send({ type: "error", error: message });
+        } finally {
+          closed = true;
+          controller.close();
+        }
       },
-    );
+    });
+
+    return new Response(stream, {
+      headers: {
+        "content-type": "application/x-ndjson; charset=utf-8",
+        "cache-control": "no-cache, no-transform",
+      },
+    });
   });
 
   return app;

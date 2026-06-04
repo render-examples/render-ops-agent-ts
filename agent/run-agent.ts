@@ -1,4 +1,4 @@
-import type { RunLoopResult } from "./loop.js";
+import type { AgentEvent, RunLoopResult } from "./loop.js";
 import {
   completeRun,
   createRun,
@@ -8,9 +8,10 @@ import {
 } from "./memory.js";
 
 export interface RunAgentWithMemoryInput {
-  db: Queryable;
+  db: Queryable | null;
   prompt: string;
   runLoop(prompt: string, memoryContext: string): Promise<RunLoopResult>;
+  onEvent?: (event: AgentEvent) => void;
 }
 
 function formatMemoryContext(
@@ -30,6 +31,10 @@ function formatMemoryContext(
 export async function runAgentWithMemory(
   input: RunAgentWithMemoryInput,
 ): Promise<RunLoopResult> {
+  if (!input.db) {
+    return input.runLoop(input.prompt, formatMemoryContext([]));
+  }
+
   const runId = await createRun(input.db);
 
   try {

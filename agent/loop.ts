@@ -11,6 +11,12 @@ export interface AgentTool {
   execute(input: unknown): Promise<unknown>;
 }
 
+export type AgentEvent =
+  | { type: "model_start"; turn: number }
+  | { type: "tool_call"; name: string; input: unknown }
+  | { type: "tool_result"; name: string }
+  | { type: "tool_error"; name: string; error: string };
+
 type AssistantContentBlock = { type: "text"; text: string } | ToolUseBlockParam;
 
 interface MessagesClient {
@@ -35,6 +41,7 @@ export interface RunLoopInput {
   prompt: string;
   tools: AgentTool[];
   maxTurns?: number;
+  onEvent?: (event: AgentEvent) => void;
 }
 
 export interface RunLoopResult {
@@ -86,6 +93,7 @@ export async function runLoop(input: RunLoopInput): Promise<RunLoopResult> {
   );
 
   for (let turn = 0; turn < maxTurns; turn += 1) {
+    input.onEvent?.({ type: "model_start", turn: turn + 1 });
     const response = await input.client.messages.create({
       model: input.model,
       max_tokens: 1024,
@@ -112,8 +120,18 @@ export async function runLoop(input: RunLoopInput): Promise<RunLoopResult> {
     const toolResults: ToolResultBlockParam[] = [];
     for (const toolUse of toolUses) {
       const tool = toolsByName.get(toolUse.name);
+      input.onEvent?.({
+        type: "tool_call",
+        name: toolUse.name,
+        input: toolUse.input,
+      });
 
       if (!tool) {
+        input.onEvent?.({
+          type: "tool_error",
+          name: toolUse.name,
+          error: `Unknown tool: ${toolUse.name}`,
+        });
         toolResults.push(
           toToolResult(toolUse.id, `Unknown tool: ${toolUse.name}`, true),
         );
@@ -122,8 +140,14 @@ export async function runLoop(input: RunLoopInput): Promise<RunLoopResult> {
 
       try {
         const result = await tool.execute(toolUse.input);
+        input.onEvent?.({ type: "tool_result", name: toolUse.name });
         toolResults.push(toToolResult(toolUse.id, result));
       } catch (error) {
+        input.onEvent?.({
+          type: "tool_error",
+          name: toolUse.name,
+          error: error instanceof Error ? error.message : "Tool execution failed",
+        });
         toolResults.push(
           toToolResult(
             toolUse.id,

@@ -7,7 +7,8 @@
     "build": "tsc",
     "check": "npm run build && npm test",
     "db:migrate": "node dist/scripts/migrate.js",
-    "dev": "tsx watch server/index.ts",
+    "db:migrate:local": "tsx --env-file=.env scripts/migrate.ts",
+    "dev": "tsx watch --env-file-if-exists=.env server/index.ts",
     "start": "node dist/server/index.js",
     "target:start": "node dist/target/index.js",
     "target:dev": "tsx watch target/index.ts",
@@ -16,10 +17,13 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.100.1",
+    "@assistant-ui/react-ink-markdown": "^0.0.22",
     "@hono/node-server": "^2.0.4",
     "hono": "^4.12.23",
     "ink": "^7.0.5",
+    "ink-spinner": "^5.0.0",
     "ink-text-input": "^6.0.0",
+    "marked": "^15.0.12",
     "pg": "^8.21.0",
     "react": "^19.2.7",
     "zod": "^4.4.3"

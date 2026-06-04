@@ -9,7 +9,7 @@ import { runLoop } from "../agent/loop.js";
 import { createAgentApp } from "./app.js";
 
 const port = Number(process.env.PORT ?? 3000);
-const model = process.env.ANTHROPIC_MODEL ?? "claude-sonnet-4-20250514";
+const model = process.env.ANTHROPIC_MODEL ?? "claude-sonnet-4-6";
 
 const anthropic = new Anthropic({
   apiKey: process.env.ANTHROPIC_API_KEY,
@@ -17,15 +17,20 @@ const anthropic = new Anthropic({
 
 const renderClient = createRenderApiClient();
 const tools = buildRenderTools(renderClient);
-const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-});
+
+const databaseUrl = process.env.DATABASE_URL;
+const pool = databaseUrl ? new Pool({ connectionString: databaseUrl }) : null;
+
+if (!pool) {
+  console.log("[ops-agent] DATABASE_URL not set, running without memory");
+}
 
 const app = createAgentApp({
-  runAgent: (prompt) =>
+  runAgent: (prompt, onEvent) =>
     runAgentWithMemory({
       db: pool,
       prompt,
+      onEvent,
       runLoop: (agentPrompt, memoryContext) =>
         runLoop({
           client: anthropic as never,
@@ -33,6 +38,7 @@ const app = createAgentApp({
           systemPrompt: `${BASE_SYSTEM_PROMPT}\n\n${memoryContext}`,
           prompt: agentPrompt,
           tools,
+          onEvent,
         }),
     }),
 });
