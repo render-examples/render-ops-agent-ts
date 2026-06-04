@@ -174,8 +174,9 @@ WORKSHOP.md            # step-by-step guide
 Recommended branches:
 
 - `starter`: scaffolded room path with TODOs.
-- `solution`: completed room workshop.
-- `take-home`: starts from `solution` and adds Workflow-backed analysis, cron scheduling, and personal setup guidance.
+- `main`: completed room workshop and reference implementation.
+
+Take-home work lives in `WORKSHOP.md` appendix sections instead of a separate branch.
 
 ## Session breakdown
 
@@ -242,7 +243,7 @@ The agent loads recent findings before analysis, then writes the current run and
 
 ### Buffer and take-home preview (5 min)
 
-Use this time for debugging, questions, and a short preview of the take-home branch.
+Use this time for debugging, questions, and a short preview of the take-home appendix.
 
 The take-home story:
 
@@ -419,11 +420,11 @@ databases:
     user: ops_agent
 ```
 
-The take-home branch can add a cron service after Workflow-backed analysis is in place.
+The take-home appendix can add a cron service after Workflow-backed analysis is in place.
 
-## Take-home branch
+## Take-home appendix
 
-The `take-home` branch starts from the room solution.
+The take-home path starts from the completed room solution on `main`.
 
 ### Extension 1: Move analysis into a Workflow
 

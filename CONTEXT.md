@@ -80,13 +80,13 @@ Attendees should leave the room with a live Render Blueprint stack they own: an 
 
 The main workshop path should not require Render Workflows because Workflows are covered in another conference session and are not yet supported by Blueprints. Workflows can be mentioned as a take-home or bonus direction for moving the analysis step into a durable, retryable Workflow task.
 
-## Take-home branch
+## Take-home appendix
 
-The repo can include a take-home branch for post-room extensions. The main branch should stay focused on the room path. The take-home branch can add cron scheduling, optional Workflow-based analysis, and personal diagnostic setup guidance.
+The repo should use `starter` for the attendee branch and `main` for the completed room implementation. Take-home extensions should live as appendix sections in `WORKSHOP.md` instead of a separate branch.
 
 ## Take-home extension order
 
-The take-home path should progress from Workflow-backed analysis to cron scheduling to personal diagnostic setup. `ops-agent` should remain the control plane for auth, orchestration, memory, and result storage. In the take-home branch, `ops-agent` can start a Render Workflow task for durable analysis, and the cron job can call `ops-agent` on a schedule to trigger that Workflow-backed analysis.
+The take-home path should progress from Workflow-backed analysis to cron scheduling to personal diagnostic setup. `ops-agent` should remain the control plane for auth, orchestration, memory, and result storage. In the take-home appendix, `ops-agent` can start a Render Workflow task for durable analysis, and the cron job can call `ops-agent` on a schedule to trigger that Workflow-backed analysis.
 
 ## Language tracks
 
