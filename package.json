@@ -1,0 +1,30 @@
+{
+  "name": "render-ops-agent-workshop",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc",
+    "check": "npm run build && npm test",
+    "db:migrate": "node dist/scripts/migrate.js",
+    "dev": "tsx watch server/index.ts",
+    "start": "node dist/server/index.js",
+    "target:start": "node dist/target/index.js",
+    "target:dev": "tsx watch target/index.ts",
+    "test": "vitest run",
+    "tui": "tsx tui/index.ts"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.100.1",
+    "hono": "^4.12.23",
+    "pg": "^8.21.0",
+    "zod": "^4.4.3"
+  },
+  "devDependencies": {
+    "@types/node": "^25.9.1",
+    "@types/pg": "^8.20.0",
+    "tsx": "^4.22.4",
+    "typescript": "^6.0.3",
+    "vitest": "^4.1.8"
+  }
+}
